@@ -1,6 +1,10 @@
 package main
 
 import (
+	"io"
+	"log"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -56,6 +60,15 @@ func TestRun(t *testing.T) {
 			},
 			assertStdout: empty,
 			assertStderr: empty,
+		},
+		{
+			name: "image insecure",
+			args: []string{"--listen", "127.0.0.1:0", "--image-insecure", ""},
+			assertErr: func(tt require.TestingT, err error, a ...any) {
+				require.ErrorContains(tt, err, "instance name must not be empty", a...)
+			},
+			assertStdout: empty,
+			assertStderr: contains("warning: the certificates of HTTPS image servers are not verified"),
 		},
 		{
 			name: "unknown flag",
@@ -120,6 +133,73 @@ func TestRun(t *testing.T) {
 			tc.assertStderr(t, stderr.String())
 		})
 	}
+}
+
+func TestInsecureImageClient(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		client *http.Client
+
+		assertErr  require.ErrorAssertionFunc
+		wantImages int
+	}{
+		{
+			name:   "default client",
+			client: http.DefaultClient,
+			assertErr: func(tt require.TestingT, err error, a ...any) {
+				require.ErrorContains(tt, err, "failed to verify certificate", a...)
+			},
+			wantImages: 0,
+		},
+		{
+			name:       "insecure client",
+			client:     insecureImageClient(),
+			assertErr:  require.NoError,
+			wantImages: 1,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Setup
+			images := make(chan struct{}, 1)
+			server := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				images <- struct{}{}
+			}))
+			// The refused handshake is expected.
+			server.Config.ErrorLog = log.New(io.Discard, "", 0)
+			server.StartTLS()
+			t.Cleanup(server.Close)
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodHead, server.URL, nil)
+			require.NoError(t, err, "create the request")
+
+			// Run test
+			_, err = tc.client.Do(req) //nolint:bodyclose // The answer to HEAD has no body.
+
+			// Assert
+			tc.assertErr(t, err, "the error of the download")
+			require.Len(t, images, tc.wantImages, "downloaded images")
+		})
+	}
+}
+
+func TestInsecureImageClient_KeepsDefaults(t *testing.T) {
+	t.Parallel()
+
+	// Run test
+	client := insecureImageClient()
+
+	// Assert
+	transport, ok := client.Transport.(*http.Transport)
+	require.True(t, ok, "the client uses an HTTP transport")
+	require.NotSame(t, http.DefaultTransport, transport, "the default transport stays unchanged")
+	require.NotNil(t, transport.Proxy, "the client still uses the proxy of the environment")
+	require.True(t, transport.ForceAttemptHTTP2, "the client still uses HTTP/2")
 }
 
 func empty(t *testing.T, got string) {

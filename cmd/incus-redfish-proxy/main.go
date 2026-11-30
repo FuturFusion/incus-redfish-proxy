@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -45,6 +46,7 @@ func run(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer)
 	profileName := flags.String("profile", profile.DefaultName, "name of an embedded profile or path of a profile file")
 	listProfiles := flags.Bool("list-profiles", false, "list the embedded profiles and exit")
 	mediaDir := flags.String("media-dir", redfishproxy.DefaultMediaDir, "directory for streamed media, must be visible to incusd")
+	imageInsecure := flags.Bool("image-insecure", false, "do not verify the certificates of HTTPS image servers, an attacker can then replace the boot image")
 	timingScale := flags.Float64("timing-scale", 0, "multiply every duration of the profile, replaces timing.scale of the profile if set")
 	help := flags.BoolP("help", "h", false, "show this help and exit")
 
@@ -77,6 +79,15 @@ func run(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer)
 		return fmt.Errorf("listen: %w", err)
 	}
 
+	logger := log.New(stderr, "", log.LstdFlags)
+
+	var imageClient *http.Client
+	if *imageInsecure {
+		logger.Print("warning: the certificates of HTTPS image servers are not verified, an attacker can replace the boot image")
+
+		imageClient = insecureImageClient()
+	}
+
 	h, err := redfishproxy.NewHandler(redfishproxy.Config{
 		InstanceName: flags.Arg(0),
 		Remote:       *remote,
@@ -84,18 +95,26 @@ func run(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer)
 		Profile:      *profileName,
 		TimingScale:  *timingScale,
 		MediaDir:     *mediaDir,
+		HTTPClient:   imageClient,
 	})
 	if err != nil {
 		return errors.Join(err, ln.Close())
 	}
 
-	logger := log.New(stderr, "", log.LstdFlags)
 	logger.Printf("listen on %q with profile %q", ln.Addr(), *profileName)
 
 	srv := &http.Server{Handler: h}
 	srv.RegisterOnShutdown(h.ReleaseHeld)
 
 	return serve(ctx, srv, ln, h, shutdownTimeout, logger)
+}
+
+func insecureImageClient() *http.Client {
+	// Clone the transport, so only the image downloads skip the verification.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+
+	return &http.Client{Transport: transport}
 }
 
 func serve(ctx context.Context, srv *http.Server, ln net.Listener, handler io.Closer, timeout time.Duration, logger *log.Logger) error {
