@@ -52,6 +52,40 @@ Embedded profiles:
 [profiles/README.md](profiles/README.md) describes every key of a profile and
 how to draft a new profile from a BMC recording of Operations Center.
 
+## HTTPS images
+
+By default, the proxy verifies the certificate of an HTTPS image server. This
+applies to every delivery mode. If the verification fails, the insert fails.
+
+The certificate must be valid and match the host name or IP address in the image
+URL. The host that runs the proxy must trust the CA (certificate authority) that
+signed the certificate. For a private CA, add its certificate to the trust store
+of that host. Then restart the proxy. This also makes other programs on the host
+trust the CA.
+
+If the proxy runs in a container, use the trust store of the container.
+
+If you cannot use a trusted certificate, turn off the verification:
+
+```sh
+incus-redfish-proxy --image-insecure my-instance
+```
+
+The proxy then accepts every certificate, also an expired one or one for another
+host name. An attacker who can change the network traffic can replace the boot
+image. Use this option only on a trusted network. The proxy logs a warning when
+it starts. The option applies only to image downloads, not to the connection to
+Incus. A profile or a Redfish client cannot turn it on.
+
+The proxy always reports `VerifyCertificate: false`, with and without
+`--image-insecure`. In Redfish, this property refers to the `Certificates`
+collection of the virtual media. The proxy does not have this collection. The
+value does not show if the proxy verifies certificates. Clients cannot change
+this property.
+
+Programs that use the proxy as a library can set `redfishproxy.Config.HTTPClient`.
+This client then decides how the proxy verifies certificates.
+
 ## Lazy virtual media
 
 By default, the proxy downloads an inserted image into an Incus storage volume
