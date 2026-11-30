@@ -101,7 +101,7 @@ func TestScraper_Run(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	getter := &httpGetter{client: srv.Client(), base: srv.URL}
 
-	scraper := NewScraper(getter, outDir, base, 4, false, log, nil)
+	scraper := NewScraper(getter, openRoot(t, outDir), base, 4, false, log, nil)
 
 	err = scraper.Run(context.Background())
 	require.NoError(t, err)
@@ -114,10 +114,10 @@ func TestScraper_Run(t *testing.T) {
 	for path := range resources {
 		require.Equal(t, 1, hits[path], "expected %s to be fetched exactly once", path)
 
-		dir, err := resourceDir(outDir, path)
+		dir, err := resourceDir(path)
 		require.NoError(t, err)
-		require.FileExists(t, filepath.Join(dir, "index.json"))
-		require.FileExists(t, filepath.Join(dir, "headers.json"))
+		require.FileExists(t, filepath.Join(outDir, dir, "index.json"))
+		require.FileExists(t, filepath.Join(outDir, dir, "headers.json"))
 	}
 }
 
@@ -195,21 +195,21 @@ func TestScraper_Run_CollectsErrorsAndContinuesCrawl(t *testing.T) {
 	outDir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(getter, outDir, base, 1, false, log, nil)
+	scraper := NewScraper(getter, openRoot(t, outDir), base, 1, false, log, nil)
 
 	err = scraper.Run(context.Background())
 	boom.ErrorIs(t, err)
 
-	goodDir, err := resourceDir(outDir, "/redfish/v1/Good")
+	goodDir, err := resourceDir("/redfish/v1/Good")
 	require.NoError(t, err)
 
-	_, statErr := os.Stat(filepath.Join(goodDir, "index.json"))
+	_, statErr := os.Stat(filepath.Join(outDir, goodDir, "index.json"))
 	require.NoError(t, statErr, "the failure of one resource must not prevent others from being scraped")
 
-	badDir, err := resourceDir(outDir, "/redfish/v1/Bad")
+	badDir, err := resourceDir("/redfish/v1/Bad")
 	require.NoError(t, err)
 
-	_, statErr = os.Stat(filepath.Join(badDir, "index.json"))
+	_, statErr = os.Stat(filepath.Join(outDir, badDir, "index.json"))
 	require.Error(t, statErr)
 }
 
@@ -233,14 +233,14 @@ func TestScraper_Run_PersistsAndSkips404WhenRemember404IsSet(t *testing.T) {
 	outDir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(getter, outDir, base, 1, true, log, nil)
+	scraper := NewScraper(getter, openRoot(t, outDir), base, 1, true, log, nil)
 
 	err = scraper.Run(context.Background())
 	require.NoError(t, err, "a 404 persisted as a marker is handled and must not be reported as a scrape error")
 
-	missingDir, err := resourceDir(outDir, "/redfish/v1/Missing")
+	missingDir, err := resourceDir("/redfish/v1/Missing")
 	require.NoError(t, err)
-	require.FileExists(t, filepath.Join(missingDir, "index.404.json"))
+	require.FileExists(t, filepath.Join(outDir, missingDir, "index.404.json"))
 
 	// Re-run the scrape against a getter that would fail the test if the
 	// previously-404 resource were fetched again.
@@ -254,7 +254,7 @@ func TestScraper_Run_PersistsAndSkips404WhenRemember404IsSet(t *testing.T) {
 		},
 	}
 
-	scraper2 := NewScraper(getter2, outDir, base, 1, true, log, nil)
+	scraper2 := NewScraper(getter2, openRoot(t, outDir), base, 1, true, log, nil)
 
 	err = scraper2.Run(context.Background())
 	require.NoError(t, err)
@@ -282,14 +282,14 @@ func TestScraper_Run_Refetches404WhenRemember404IsNotSet(t *testing.T) {
 	outDir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(getter, outDir, base, 1, false, log, nil)
+	scraper := NewScraper(getter, openRoot(t, outDir), base, 1, false, log, nil)
 
 	err = scraper.Run(context.Background())
 	require.ErrorContains(t, err, "returned status 404")
 
-	missingDir, err := resourceDir(outDir, "/redfish/v1/Missing")
+	missingDir, err := resourceDir("/redfish/v1/Missing")
 	require.NoError(t, err)
-	require.NoFileExists(t, filepath.Join(missingDir, "index.404.json"))
+	require.NoFileExists(t, filepath.Join(outDir, missingDir, "index.404.json"))
 }
 
 func TestScraper_Run_Persists404FromGofishStyleError(t *testing.T) {
@@ -313,14 +313,14 @@ func TestScraper_Run_Persists404FromGofishStyleError(t *testing.T) {
 	outDir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(getter, outDir, base, 1, true, log, nil)
+	scraper := NewScraper(getter, openRoot(t, outDir), base, 1, true, log, nil)
 
 	err = scraper.Run(context.Background())
 	require.NoError(t, err, "a 404 persisted as a marker is handled and must not be reported as a scrape error")
 
-	missingDir, err := resourceDir(outDir, "/redfish/v1/Missing")
+	missingDir, err := resourceDir("/redfish/v1/Missing")
 	require.NoError(t, err)
-	require.FileExists(t, filepath.Join(missingDir, "index.404.json"))
+	require.FileExists(t, filepath.Join(outDir, missingDir, "index.404.json"))
 }
 
 func TestScraper_Run_RejectsPathTraversal(t *testing.T) {
@@ -346,7 +346,7 @@ func TestScraper_Run_RejectsPathTraversal(t *testing.T) {
 	outDir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(getter, outDir, base, 1, false, log, nil)
+	scraper := NewScraper(getter, openRoot(t, outDir), base, 1, false, log, nil)
 
 	err = scraper.Run(context.Background())
 	require.ErrorContains(t, err, "unsafe resource path")
@@ -373,13 +373,62 @@ func TestScraper_Run_RejectsPathTraversal(t *testing.T) {
 	}
 }
 
+func TestScraper_Run_RejectsSymlinkOutsideRootAndContinuesCrawl(t *testing.T) {
+	t.Parallel()
+
+	// Setup
+	getter := &mockGetter{
+		calls: map[string]int{},
+		responses: map[string]stubResponse{
+			"/redfish/v1/": {
+				status: http.StatusOK,
+				body: `{
+					"@odata.id": "/redfish/v1/",
+					"Linked": {"@odata.id": "/redfish/v1/Linked/1"},
+					"Good":   {"@odata.id": "/redfish/v1/Good"}
+				}`,
+			},
+			"/redfish/v1/Linked/1": {
+				status: http.StatusOK,
+				body:   `{"@odata.id": "/redfish/v1/Linked/1"}`,
+			},
+			"/redfish/v1/Good": {
+				status: http.StatusOK,
+				body:   `{"@odata.id": "/redfish/v1/Good"}`,
+			},
+		},
+	}
+
+	base, err := url.Parse("http://bmc.example.com")
+	require.NoError(t, err)
+
+	outDir := t.TempDir()
+	outsideDir := t.TempDir()
+
+	require.NoError(t, os.MkdirAll(filepath.Join(outDir, "redfish", "v1"), 0o700))
+	require.NoError(t, os.Symlink(outsideDir, filepath.Join(outDir, "redfish", "v1", "Linked")))
+
+	scraper := NewScraper(getter, openRoot(t, outDir), base, 1, false, slog.New(slog.DiscardHandler), nil)
+
+	// Run test
+	err = scraper.Run(context.Background())
+
+	// Assert
+	require.ErrorContains(t, err, `failed to write "/redfish/v1/Linked/1"`)
+	require.FileExists(t, filepath.Join(outDir, "redfish", "v1", "Good", "index.json"), "the crawl must continue")
+
+	entries, err := os.ReadDir(outsideDir)
+	require.NoError(t, err)
+	require.Empty(t, entries, "the scraper must not write outside the root")
+}
+
 func TestNewScraper_ConcurrencyDefaultsToOne(t *testing.T) {
 	getter := &mockGetter{calls: map[string]int{}, responses: map[string]stubResponse{}}
 
 	base, err := url.Parse("http://bmc.example.com")
 	require.NoError(t, err)
 
-	s := NewScraper(getter, t.TempDir(), base, 0, false, slog.New(slog.DiscardHandler), nil)
+	s := NewScraper(getter, openRoot(t, t.TempDir()), base, 0, false, slog.New(slog.DiscardHandler), nil)
 
 	require.Equal(t, 1, cap(s.sem))
 }
@@ -412,7 +461,7 @@ func TestScraper_Run_RetriesAfter401WithFreshSession(t *testing.T) {
 	outDir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(stale, outDir, base, 1, false, log, relogin)
+	scraper := NewScraper(stale, openRoot(t, outDir), base, 1, false, log, relogin)
 
 	err = scraper.Run(context.Background())
 	require.NoError(t, err)
@@ -421,9 +470,9 @@ func TestScraper_Run_RetriesAfter401WithFreshSession(t *testing.T) {
 	require.Equal(t, 1, stale.calls["/redfish/v1/"], "expected the stale session to be tried exactly once")
 	require.Equal(t, 1, fresh.calls["/redfish/v1/"], "expected the retry to go through the fresh session")
 
-	dir, err := resourceDir(outDir, "/redfish/v1/")
+	dir, err := resourceDir("/redfish/v1/")
 	require.NoError(t, err)
-	require.FileExists(t, filepath.Join(dir, "index.json"))
+	require.FileExists(t, filepath.Join(outDir, dir, "index.json"))
 }
 
 func TestScraper_Run_RetriesAfter401WithFreshSession_GofishStyleError(t *testing.T) {
@@ -456,7 +505,7 @@ func TestScraper_Run_RetriesAfter401WithFreshSession_GofishStyleError(t *testing
 	outDir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(stale, outDir, base, 1, false, log, relogin)
+	scraper := NewScraper(stale, openRoot(t, outDir), base, 1, false, log, relogin)
 
 	err = scraper.Run(context.Background())
 	require.NoError(t, err)
@@ -465,9 +514,9 @@ func TestScraper_Run_RetriesAfter401WithFreshSession_GofishStyleError(t *testing
 	require.Equal(t, 1, stale.calls["/redfish/v1/"], "expected the stale session to be tried exactly once")
 	require.Equal(t, 1, fresh.calls["/redfish/v1/"], "expected the retry to go through the fresh session")
 
-	dir, err := resourceDir(outDir, "/redfish/v1/")
+	dir, err := resourceDir("/redfish/v1/")
 	require.NoError(t, err)
-	require.FileExists(t, filepath.Join(dir, "index.json"))
+	require.FileExists(t, filepath.Join(outDir, dir, "index.json"))
 }
 
 func TestScraper_Run_ReportsFailureWhenReloginFails(t *testing.T) {
@@ -488,27 +537,27 @@ func TestScraper_Run_ReportsFailureWhenReloginFails(t *testing.T) {
 	outDir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(stale, outDir, base, 1, false, log, relogin)
+	scraper := NewScraper(stale, openRoot(t, outDir), base, 1, false, log, relogin)
 
 	err = scraper.Run(context.Background())
 	boom.ErrorIs(t, err)
 
-	dir, err := resourceDir(outDir, "/redfish/v1/")
+	dir, err := resourceDir("/redfish/v1/")
 	require.NoError(t, err)
-	require.NoFileExists(t, filepath.Join(dir, "index.json"))
+	require.NoFileExists(t, filepath.Join(outDir, dir, "index.json"))
 }
 
 func TestScraper_Run_ResumesFromPreviouslyScrapedResources(t *testing.T) {
 	outDir := t.TempDir()
 
-	cachedDir, err := resourceDir(outDir, "/redfish/v1/")
+	cachedDir, err := resourceDir("/redfish/v1/")
 	require.NoError(t, err)
 
 	cachedHeader := http.Header{}
 	cachedHeader.Set("Content-Type", "application/json")
 	cachedHeader.Set("Link", "</redfish/v1/Systems/1/NetworkInterfaces>; path=/NetworkInterfaces")
 
-	err = writeResource(cachedDir, map[string]any{
+	err = writeResource(openRoot(t, outDir), cachedDir, map[string]any{
 		"@odata.id": "/redfish/v1/",
 		"Systems":   map[string]any{"@odata.id": "/redfish/v1/Systems"},
 	}, cachedHeader)
@@ -533,7 +582,7 @@ func TestScraper_Run_ResumesFromPreviouslyScrapedResources(t *testing.T) {
 
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(getter, outDir, base, 1, false, log, nil)
+	scraper := NewScraper(getter, openRoot(t, outDir), base, 1, false, log, nil)
 
 	err = scraper.Run(context.Background())
 	require.NoError(t, err)
@@ -546,11 +595,11 @@ func TestScraper_Run_ResumesFromPreviouslyScrapedResources(t *testing.T) {
 func TestScraper_Run_RefetchesWhenCachedResourceIsCorrupt(t *testing.T) {
 	outDir := t.TempDir()
 
-	dir, err := resourceDir(outDir, "/redfish/v1/")
+	dir, err := resourceDir("/redfish/v1/")
 	require.NoError(t, err)
 
-	require.NoError(t, os.MkdirAll(dir, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "index.json"), []byte("not valid json"), 0o600))
+	require.NoError(t, os.MkdirAll(filepath.Join(outDir, dir), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(outDir, dir, "index.json"), []byte("not valid json"), 0o600))
 
 	getter := &mockGetter{
 		calls: map[string]int{},
@@ -564,7 +613,7 @@ func TestScraper_Run_RefetchesWhenCachedResourceIsCorrupt(t *testing.T) {
 
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(getter, outDir, base, 1, false, log, nil)
+	scraper := NewScraper(getter, openRoot(t, outDir), base, 1, false, log, nil)
 
 	err = scraper.Run(context.Background())
 	require.NoError(t, err)
@@ -596,13 +645,13 @@ func TestScraper_Run_ReportsFailureWhenRetryAlsoUnauthorized(t *testing.T) {
 	outDir := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
-	scraper := NewScraper(stale, outDir, base, 1, false, log, relogin)
+	scraper := NewScraper(stale, openRoot(t, outDir), base, 1, false, log, relogin)
 
 	err = scraper.Run(context.Background())
 	require.ErrorContains(t, err, "returned status 401")
 	require.Equal(t, 1, fresh.calls["/redfish/v1/"], "expected exactly one retry, no relogin loop")
 
-	dir, err := resourceDir(outDir, "/redfish/v1/")
+	dir, err := resourceDir("/redfish/v1/")
 	require.NoError(t, err)
-	require.NoFileExists(t, filepath.Join(dir, "index.json"))
+	require.NoFileExists(t, filepath.Join(outDir, dir, "index.json"))
 }

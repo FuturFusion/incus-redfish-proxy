@@ -97,12 +97,12 @@ func sameEndpoint(base *url.URL, raw string) (path string, ok bool) {
 }
 
 // resourceDir maps a Redfish resource path to the directory it should be
-// stored in.
+// stored in, relative to the output directory.
 //
 // path originates from untrusted remote content (@odata.id values and Link
-// headers returned by the scraped endpoint), so it is validated to ensure
-// the resulting directory cannot escape outDir, e.g. via a "../" segment.
-func resourceDir(outDir, path string) (string, error) {
+// headers returned by the scraped endpoint), so unsafe segments are rejected.
+// os.Root allows ".." segments that stay inside the output directory.
+func resourceDir(path string) (string, error) {
 	segments := strings.Split(strings.Trim(path, "/"), "/")
 
 	for _, segment := range segments {
@@ -111,12 +111,5 @@ func resourceDir(outDir, path string) (string, error) {
 		}
 	}
 
-	dir := filepath.Join(append([]string{outDir}, segments...)...)
-
-	cleanOutDir := filepath.Clean(outDir)
-	if dir != cleanOutDir && !strings.HasPrefix(dir, cleanOutDir+string(filepath.Separator)) {
-		return "", fmt.Errorf("resource path %q escapes output directory", path)
-	}
-
-	return dir, nil
+	return filepath.Join(segments...), nil
 }

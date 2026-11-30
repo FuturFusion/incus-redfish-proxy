@@ -36,6 +36,7 @@ linters:
         - (io.WriteCloser).Close
         - (io.ReadWriteCloser).Close
         - (*os.File).Close
+        - (*os.Root).Close
         - (*github.com/gorilla/websocket.Conn).Close
         - (*github.com/mdlayher/vsock.Listener).Close
         - os.Remove
@@ -48,6 +49,13 @@ linters:
         # slog without context
         - pattern: ^slog\.(Debug|Info|Warn|Error)$
           msg: Do not use slog without context
+        # File system access goes through os.Root to prevent path traversal.
+        - pattern: ^os\.(Chmod|Chown|Chtimes|Create|CreateTemp|DirFS|Lchown|Link|Lstat|Mkdir|MkdirAll|MkdirTemp|Open|OpenFile|ReadDir|ReadFile|Readlink|Remove|RemoveAll|Rename|Stat|Symlink|Truncate|WriteFile)$
+          msg: Use os.Root for file system access.
+        - pattern: ^filepath\.(Glob|Walk|WalkDir)$
+          msg: Use os.Root for file system access, for example fs.WalkDir(root.FS(), ...).
+        - pattern: ^http\.Dir$
+          msg: Use os.Root for file system access, for example http.FS(root.FS()).
     gocritic:
       disable-all: true
       enabled-checks:
@@ -179,6 +187,16 @@ linters:
         - after-block
   exclusions:
     generated: lax
+    rules:
+      # Only the scraper uses paths from a remote server.
+      - linters:
+          - forbidigo
+        text: "Use os.Root for file system access"
+        path-except: '^cmd/redfish-scraper/'
+      - linters:
+          - forbidigo
+        text: "Use os.Root for file system access"
+        path: '_test\.go$'
     paths:
       - third_party$
       - builtin$

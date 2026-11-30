@@ -191,49 +191,43 @@ func TestSameEndpoint(t *testing.T) {
 
 func TestResourceDir(t *testing.T) {
 	tests := []struct {
-		name   string
-		outDir string
-		path   string
+		name string
+		path string
 
 		want      string
 		assertErr require.ErrorAssertionFunc
 	}{
 		{
-			name:   "simple path",
-			outDir: "/tmp/out",
-			path:   "/redfish/v1/Systems/1",
+			name: "simple path",
+			path: "/redfish/v1/Systems/1",
 
-			want:      "/tmp/out/redfish/v1/Systems/1",
+			want:      "redfish/v1/Systems/1",
 			assertErr: require.NoError,
 		},
 		{
-			name:   "trailing slash",
-			outDir: "/tmp/out",
-			path:   "/redfish/v1/",
+			name: "trailing slash",
+			path: "/redfish/v1/",
 
-			want:      "/tmp/out/redfish/v1",
+			want:      "redfish/v1",
 			assertErr: require.NoError,
 		},
 		{
-			name:   "path traversal is rejected",
-			outDir: "/tmp/out",
-			path:   "/redfish/v1/../../../../etc/cron.d/evil",
+			name: "path traversal is rejected",
+			path: "/redfish/v1/../../../../etc/cron.d/evil",
 
 			want:      "",
 			assertErr: require.Error,
 		},
 		{
-			name:   "embedded dot-dot segment is rejected",
-			outDir: "/tmp/out",
-			path:   "/redfish/v1/Systems/../../../etc/passwd",
+			name: "embedded dot-dot segment is rejected",
+			path: "/redfish/v1/Systems/../../../etc/passwd",
 
 			want:      "",
 			assertErr: require.Error,
 		},
 		{
-			name:   "empty segment is rejected",
-			outDir: "/tmp/out",
-			path:   "/redfish/v1//Systems",
+			name: "empty segment is rejected",
+			path: "/redfish/v1//Systems",
 
 			want:      "",
 			assertErr: require.Error,
@@ -242,7 +236,7 @@ func TestResourceDir(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := resourceDir(tc.outDir, tc.path)
+			got, err := resourceDir(tc.path)
 
 			tc.assertErr(t, err)
 			require.Equal(t, tc.want, got)
