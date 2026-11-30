@@ -59,6 +59,10 @@ endif
 	golangci-lint run ./...
 	run-parts $(shell run-parts -V >/dev/null 2>&1 && echo -n "--verbose --exit-on-error --regex '\.sh$$'") scripts/lint
 
+.PHONY: doc-lint
+doc-lint:
+	git ls-files -z '*.md' ':!internal/compare/testdata/*' | xargs -0 mdl -s scripts/doc-lint/style.rb --ignore-front-matter
+
 .PHONY: vulncheck
 vulncheck:
 ifeq ($(shell command -v govulncheck),)
