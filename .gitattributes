@@ -6,6 +6,7 @@
 *_gen_test.*        linguist-generated merge=ours
 go.sum              linguist-generated merge=ours
 go.mod              linguist-generated
+/internal/api/openapi.patched-paths.yaml linguist-generated
 
 # Reduce conflicts on markdown files
 *.md                merge=union
