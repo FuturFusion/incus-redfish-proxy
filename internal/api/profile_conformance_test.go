@@ -43,6 +43,7 @@ var conformanceScenarios = []conformanceScenario{
 	// Derive the expectations from the profile, never from a literal per profile.
 	// A behavior with variants has one scenario per variant, so every scenario runs a straight sequence.
 	{name: "identity", applies: always, run: conformanceIdentity},
+	{name: "manager-links", applies: always, run: conformanceManagerLinks},
 	{name: "bios-registry", applies: hasRegistry, run: conformanceBIOSRegistry},
 	{name: "bios-registry-write-immediate", applies: allOf(hasRegistry, appliesAtOnce), run: conformanceBIOSRegistryWrite(getBIOSAttributes)},
 	{name: "bios-registry-write-staged", applies: allOf(hasRegistry, stages), run: conformanceBIOSRegistryWrite(getBIOSSettings)},
@@ -389,6 +390,45 @@ func conformanceIdentity(t *testing.T, p profile.Profile) {
 
 	require.Equal(t, "linuxcontainers.org", systems[0].Manufacturer, "the manufacturer names Incus")
 	require.Equal(t, "Incus ("+p.Name+")", systems[0].Model, "the model names the profile")
+}
+
+func conformanceManagerLinks(t *testing.T, p profile.Profile) {
+	t.Helper()
+
+	type link struct {
+		ODataID string `json:"@odata.id"`
+	}
+
+	var system struct {
+		Links struct {
+			ManagedBy      []link `json:"ManagedBy"`
+			ManagedByCount int    `json:"ManagedBy@odata.count"`
+		} `json:"Links"`
+	}
+
+	var manager struct {
+		link
+		Links struct {
+			ManagerForServers      []link `json:"ManagerForServers"`
+			ManagerForServersCount int    `json:"ManagerForServers@odata.count"`
+		} `json:"Links"`
+	}
+
+	var managedSystem link
+
+	client := setup(t, fakeIncus(incusapi.Instance{Status: "Stopped"}), api.WithProfile(p))
+
+	readJSON(t, client, systemPath, &system)
+	require.Equal(t, []link{{ODataID: "/redfish/v1/Managers/bmc1"}}, system.Links.ManagedBy, "the system links its manager")
+	require.Equal(t, 1, system.Links.ManagedByCount, "the system counts its manager")
+
+	readJSON(t, client, system.Links.ManagedBy[0].ODataID, &manager)
+	require.Equal(t, system.Links.ManagedBy[0], manager.link, "the link leads to the manager")
+	require.Equal(t, []link{{ODataID: systemPath}}, manager.Links.ManagerForServers, "the manager links its system")
+	require.Equal(t, 1, manager.Links.ManagerForServersCount, "the manager counts its system")
+
+	readJSON(t, client, manager.Links.ManagerForServers[0].ODataID, &managedSystem)
+	require.Equal(t, systemPath, managedSystem.ODataID, "the link leads back to the system")
 }
 
 func conformanceBIOSRegistry(t *testing.T, p profile.Profile) {
