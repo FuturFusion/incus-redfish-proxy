@@ -31,12 +31,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      # Currently the repository is not yet setup for dependency review.
-      # Setup: Enable Dependency graph along with GitHub Advanced Security on
-      # private repositories, see https://github.com/FuturFusion/incus-redfish-proxy/settings/security_analysis
-      # - name: Dependency Review
-      #   uses: actions/dependency-review-action@v4
-      #   if: github.event_name == 'pull_request'
+      - name: Dependency Review
+        uses: actions/dependency-review-action@v5
+        if: github.event_name == 'pull_request'
 
       - name: Install Go (${{ matrix.go }})
         uses: actions/setup-go@v6
@@ -86,3 +83,22 @@ jobs:
       - name: Unit tests (all)
         run: |
           make test
+
+  documentation:
+    name: Documentation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+
+          sudo apt-get install --no-install-recommends -y \
+            make \
+            markdownlint
+
+      - name: Run markdown linter
+        run: |
+          make doc-lint

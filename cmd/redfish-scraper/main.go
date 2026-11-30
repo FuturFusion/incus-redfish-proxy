@@ -72,7 +72,7 @@ func run(ctx context.Context, log *slog.Logger, opts clientOptions, output strin
 	}
 
 	if clearOutput {
-		err = os.RemoveAll(output)
+		err = os.RemoveAll(output) //nolint:forbidigo // The user chooses the output directory.
 		if err != nil {
 			return fmt.Errorf("failed to clear output directory %q: %w", output, err)
 		}
@@ -128,7 +128,19 @@ func run(ctx context.Context, log *slog.Logger, opts clientOptions, output strin
 		return connect(ctx)
 	}
 
-	scraper := NewScraper(client, output, base, concurrency, remember404, log, relogin)
+	err = os.MkdirAll(output, 0o700) //nolint:forbidigo // The user chooses the output directory.
+	if err != nil {
+		return fmt.Errorf("failed to create output directory %q: %w", output, err)
+	}
+
+	root, err := os.OpenRoot(output)
+	if err != nil {
+		return fmt.Errorf("failed to open output directory %q: %w", output, err)
+	}
+
+	defer root.Close()
+
+	scraper := NewScraper(client, root, base, concurrency, remember404, log, relogin)
 
 	return scraper.Run(ctx)
 }

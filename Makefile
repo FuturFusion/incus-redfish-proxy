@@ -49,9 +49,6 @@ static-analysis: license-check lint
 
 .PHONY: license-check
 license-check:
-ifeq ($(shell command -v go-licenses),)
-	(cd / ; $(GO) install -v -x github.com/google/go-licenses@latest)
-endif
 	$(GO) tool go-licenses check --disallowed_types=forbidden,unknown,restricted --ignore github.com/rootless-containers/proto/go-proto --ignore github.com/FuturFusion/incus-redfish-proxy ./...
 
 .PHONY: lint
@@ -61,6 +58,10 @@ ifeq ($(shell command -v golangci-lint),)
 endif
 	golangci-lint run ./...
 	run-parts $(shell run-parts -V >/dev/null 2>&1 && echo -n "--verbose --exit-on-error --regex '\.sh$$'") scripts/lint
+
+.PHONY: doc-lint
+doc-lint:
+	git ls-files -z '*.md' ':!internal/compare/testdata/*' | xargs -0 mdl -s scripts/doc-lint/style.rb --ignore-front-matter
 
 .PHONY: vulncheck
 vulncheck:

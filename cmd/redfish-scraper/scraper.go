@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 
@@ -45,10 +46,10 @@ type reloginFunc func(ctx context.Context) (redfishGetter, error)
 
 // Scraper crawls a Redfish endpoint, following every @odata.id reference it
 // finds (recursively, anywhere in a response body, plus URIs in Link
-// response headers) and writes each resource to outDir preserving the
+// response headers) and writes each resource to root preserving the
 // directory layout.
 type Scraper struct {
-	outDir      string
+	root        *os.Root
 	base        *url.URL
 	log         *slog.Logger
 	sem         chan struct{}
@@ -65,7 +66,7 @@ type Scraper struct {
 }
 
 // NewScraper creates a Scraper that fetches resources through client and
-// writes them to outDir. base identifies the scheme+host of the endpoint and
+// writes them to root. base identifies the scheme+host of the endpoint and
 // is used to decide whether a discovered link stays on the same Redfish
 // service. concurrency limits the number of in-flight GET requests; a value
 // less than 1 is treated as 1. relogin, if non-nil, is invoked to obtain a
@@ -73,14 +74,14 @@ type Scraper struct {
 // before the request is retried once. If remember404 is set, resources that
 // return HTTP 404 are persisted as such and skipped on future scrapes,
 // treating the 404 as a permanent error rather than retrying it forever.
-func NewScraper(client redfishGetter, outDir string, base *url.URL, concurrency int, remember404 bool, log *slog.Logger, relogin reloginFunc) *Scraper {
+func NewScraper(client redfishGetter, root *os.Root, base *url.URL, concurrency int, remember404 bool, log *slog.Logger, relogin reloginFunc) *Scraper {
 	if concurrency < 1 {
 		concurrency = 1
 	}
 
 	return &Scraper{
 		client:      client,
-		outDir:      outDir,
+		root:        root,
 		base:        base,
 		log:         log,
 		sem:         make(chan struct{}, concurrency),
@@ -142,7 +143,7 @@ func (s *Scraper) visit(ctx context.Context, path string) {
 
 	defer func() { <-s.sem }()
 
-	dir, err := resourceDir(s.outDir, path)
+	dir, err := resourceDir(path)
 	if err != nil {
 		s.log.ErrorContext(ctx, "refusing to process resource", slog.String("path", path), slog.Any("error", err))
 		s.addErr(fmt.Errorf("refusing to process %q: %w", path, err))
@@ -151,7 +152,7 @@ func (s *Scraper) visit(ctx context.Context, path string) {
 	}
 
 	if s.remember404 {
-		notFound, err := readNotFoundMarker(dir)
+		notFound, err := readNotFoundMarker(s.root, dir)
 		if err != nil {
 			s.log.DebugContext(ctx, "failed to read previous 404 marker, re-fetching", slog.String("path", path), slog.Any("error", err))
 		} else if notFound {
@@ -161,7 +162,7 @@ func (s *Scraper) visit(ctx context.Context, path string) {
 		}
 	}
 
-	decoded, header, cached, err := readResource(dir)
+	decoded, header, cached, err := readResource(s.root, dir)
 	if err != nil {
 		s.log.DebugContext(ctx, "failed to read previously scraped resource, re-fetching", slog.String("path", path), slog.Any("error", err))
 
@@ -178,7 +179,7 @@ func (s *Scraper) visit(ctx context.Context, path string) {
 		code, hasCode := responseStatusCode(resp, err)
 
 		if hasCode && code == http.StatusNotFound && s.remember404 {
-			err := writeNotFoundMarker(dir)
+			err := writeNotFoundMarker(s.root, dir)
 			if resp != nil {
 				resp.Body.Close()
 			}
@@ -228,7 +229,7 @@ func (s *Scraper) visit(ctx context.Context, path string) {
 
 		header = resp.Header
 
-		err = writeResource(dir, decoded, header)
+		err = writeResource(s.root, dir, decoded, header)
 		if err != nil {
 			s.log.ErrorContext(ctx, "failed to write resource", slog.String("path", path), slog.Any("error", err))
 			s.addErr(fmt.Errorf("failed to write %q: %w", path, err))

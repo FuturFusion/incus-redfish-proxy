@@ -10,9 +10,9 @@ import (
 )
 
 // writeResource writes the index.json (resource body) and headers.json
-// (response headers) files for a scraped resource into dir.
-func writeResource(dir string, body any, header http.Header) error {
-	err := os.MkdirAll(dir, 0o700)
+// (response headers) files for a scraped resource into dir below root.
+func writeResource(root *os.Root, dir string, body any, header http.Header) error {
+	err := root.MkdirAll(dir, 0o700)
 	if err != nil {
 		return fmt.Errorf("failed to create resource directory %q: %w", dir, err)
 	}
@@ -22,7 +22,7 @@ func writeResource(dir string, body any, header http.Header) error {
 		return fmt.Errorf("failed to encode resource body: %w", err)
 	}
 
-	err = os.WriteFile(filepath.Join(dir, "index.json"), indexJSON, 0o600)
+	err = root.WriteFile(filepath.Join(dir, "index.json"), indexJSON, 0o600)
 	if err != nil {
 		return fmt.Errorf("failed to write index.json: %w", err)
 	}
@@ -37,7 +37,7 @@ func writeResource(dir string, body any, header http.Header) error {
 		return fmt.Errorf("failed to encode response headers: %w", err)
 	}
 
-	err = os.WriteFile(filepath.Join(dir, "headers.json"), headersJSON, 0o600)
+	err = root.WriteFile(filepath.Join(dir, "headers.json"), headersJSON, 0o600)
 	if err != nil {
 		return fmt.Errorf("failed to write headers.json: %w", err)
 	}
@@ -52,13 +52,13 @@ const notFoundMarkerName = "index.404.json"
 
 // writeNotFoundMarker records that the resource stored in dir returned HTTP
 // 404, so that a future scrape can skip refetching it. See readNotFoundMarker.
-func writeNotFoundMarker(dir string) error {
-	err := os.MkdirAll(dir, 0o700)
+func writeNotFoundMarker(root *os.Root, dir string) error {
+	err := root.MkdirAll(dir, 0o700)
 	if err != nil {
 		return fmt.Errorf("failed to create resource directory %q: %w", dir, err)
 	}
 
-	err = os.WriteFile(filepath.Join(dir, notFoundMarkerName), []byte("{}\n"), 0o600)
+	err = root.WriteFile(filepath.Join(dir, notFoundMarkerName), []byte("{}\n"), 0o600)
 	if err != nil {
 		return fmt.Errorf("failed to write %s: %w", notFoundMarkerName, err)
 	}
@@ -69,8 +69,8 @@ func writeNotFoundMarker(dir string) error {
 // readNotFoundMarker reports whether dir holds a marker written by
 // writeNotFoundMarker, i.e. whether the resource is known to have
 // permanently returned HTTP 404 on a previous scrape.
-func readNotFoundMarker(dir string) (bool, error) {
-	_, err := os.Stat(filepath.Join(dir, notFoundMarkerName))
+func readNotFoundMarker(root *os.Root, dir string) (bool, error) {
+	_, err := root.Stat(filepath.Join(dir, notFoundMarkerName))
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	} else if err != nil {
@@ -85,8 +85,8 @@ func readNotFoundMarker(dir string) (bool, error) {
 // index.json), which is not an error: it just means the resource still
 // needs to be fetched. header is reconstructed on a best-effort basis from
 // headers.json and is empty if that file is missing or unreadable.
-func readResource(dir string) (body any, header http.Header, ok bool, err error) {
-	indexJSON, err := os.ReadFile(filepath.Join(dir, "index.json"))
+func readResource(root *os.Root, dir string) (body any, header http.Header, ok bool, err error) {
+	indexJSON, err := root.ReadFile(filepath.Join(dir, "index.json"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil, false, nil
 	} else if err != nil {
@@ -100,7 +100,7 @@ func readResource(dir string) (body any, header http.Header, ok bool, err error)
 
 	header = http.Header{}
 
-	headersJSON, err := os.ReadFile(filepath.Join(dir, "headers.json"))
+	headersJSON, err := root.ReadFile(filepath.Join(dir, "headers.json"))
 	if err == nil {
 		var stored map[string]map[string]string
 
