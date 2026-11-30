@@ -30,7 +30,7 @@ jobs:
       IRP_E2E_MEDIA_DIR: /var/lib/irp-e2e/media
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install Go
         uses: actions/setup-go@v7
