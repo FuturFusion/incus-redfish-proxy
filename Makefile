@@ -63,6 +63,17 @@ endif
 doc-lint:
 	git ls-files -z '*.md' ':!internal/compare/testdata/*' | xargs -0 mdl -s scripts/doc-lint/style.rb --ignore-front-matter
 
+# Update the OpenAPI schema from the pinned inputs, then regenerate the code.
+.PHONY: update-openapi
+update-openapi:
+	GO="$(GO)" ./scripts/openapi/update.sh update
+	$(GO) generate ./internal/api
+
+# Accept new checksums for the schema files. Review the result.
+.PHONY: update-openapi-checksums
+update-openapi-checksums:
+	GO="$(GO)" ./scripts/openapi/update.sh checksums
+
 .PHONY: vulncheck
 vulncheck:
 ifeq ($(shell command -v govulncheck),)
