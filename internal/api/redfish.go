@@ -377,7 +377,15 @@ func (s redfishServer) GetRedfishV1ManagersManagerID(w http.ResponseWriter, r *h
 		OdataType:    ref("#Manager.v1_25_0.Manager"),
 		VirtualMedia: virtualMedia,
 		ID:           managerName,
-		Name:         managerName,
+		Links: &ManagerV1250Links{
+			ManagerForServers: &[]OdataV4IdRef{
+				{
+					OdataID: ref(fmt.Sprintf("/redfish/v1/Systems/%s", s.instanceName)),
+				},
+			},
+			ManagerForServersOdataCount: ref(OdataV4Count(1)),
+		},
+		Name: managerName,
 	})
 }
 
@@ -1496,8 +1504,16 @@ func (s redfishServer) GetRedfishV1SystemsComputerSystemID(w http.ResponseWriter
 
 		ID:            s.instanceName,
 		LastResetTime: lastResetTime,
-		LogServices:   &OdataV4IdRef{OdataID: ref(s.logServicesPath())},
-		Manufacturer:  ref("linuxcontainers.org"),
+		Links: &ComputerSystemV1290Links{
+			ManagedBy: &[]OdataV4IdRef{
+				{
+					OdataID: ref(fmt.Sprintf("/redfish/v1/Managers/%s", managerName)),
+				},
+			},
+			ManagedByOdataCount: ref(OdataV4Count(1)),
+		},
+		LogServices:  &OdataV4IdRef{OdataID: ref(s.logServicesPath())},
+		Manufacturer: ref("linuxcontainers.org"),
 		// TODO: add memory summary
 		// MemorySummary: &ComputerSystemV1290MemorySummary{},
 		Model:      ref("Incus (" + s.profile.Name + ")"),
