@@ -45,7 +45,7 @@ func main() {
 				continue
 			}
 
-			settingsRef := "http://redfish.dmtf.org/schemas/v1/Settings.v1_5_0.yaml#/components/schemas/Settings_v1_5_0_Settings"
+			settingsRef := "Settings.v1_5_0.yaml#/components/schemas/Settings_v1_5_0_Settings"
 			schema.Value.Properties["@Redfish.Settings"] = &openapi3.SchemaRef{Ref: settingsRef}
 
 			doc.Components.Schemas[name] = schema

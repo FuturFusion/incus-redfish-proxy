@@ -1,0 +1,59 @@
+---
+
+name: OpenAPI schema
+on:
+  push:
+    branches:
+      - main
+    paths: &paths
+      - .github/workflows/openapi.yml
+      - Makefile
+      - go.mod
+      - go.sum
+      - cmd/redfish-openapi-filter/**
+      - cmd/redfish-openapi-apply-annotations/**
+      - scripts/openapi/**
+      - internal/api/generate.go
+      - internal/api/config.yaml
+      - internal/api/openapi.patched-paths.yaml
+      - internal/api/redfish_openapi_gen.go
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  up-to-date:
+    name: Up to date
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.2
+
+      - name: Update the OpenAPI schema
+        run: |
+          make update-openapi
+
+      - name: Check for changes
+        run: |
+          changes=$(git status --porcelain --untracked-files=all)
+          if [ -n "${changes}" ]; then
+            echo "${changes}"
+            git diff --stat
+            exit 1
+          fi

@@ -205,6 +205,40 @@ holds.
   the recording of the real server, see [profiles/README.md](profiles/README.md).
 - `cmd/redfish-scraper` downloads every resource of a Redfish service.
 
+## OpenAPI schema
+
+`go generate` creates the API code from
+`internal/api/openapi.patched-paths.yaml`. DMTF publishes the Redfish schema
+behind this file.
+
+Run `make update-openapi` after a change to `cmd/redfish-openapi-filter`,
+`cmd/redfish-openapi-apply-annotations` or `scripts/openapi`. It needs Linux
+with Go, curl, Node.js and npm. The Node.js version is in
+`.github/workflows/openapi.yml`. The command downloads a fixed DMTF release and
+checks every schema file against `scripts/openapi/SHA256SUMS`. The workflow
+fails if the result differs from the committed files.
+
+If a new path needs more schema files, the update fails. Run
+`make update-openapi-checksums` first. This command accepts the downloaded
+files without a check. Review the changes in `SHA256SUMS`.
+
+To use a new DMTF release:
+
+1. Set `DMTF_COMMIT` in `scripts/openapi/update.sh` to the commit of the
+   release tag in
+   [DMTF/Redfish-Publications](https://github.com/DMTF/Redfish-Publications).
+   Change the release in the comment too.
+2. If necessary, change the version of the settings schema in
+   `cmd/redfish-openapi-apply-annotations`.
+3. Run `make update-openapi-checksums`. Clone the DMTF repository and check out
+   the same commit. Run `sha256sum --check` with the new `SHA256SUMS` in its
+   `openapi` directory.
+4. Run `make update-openapi`. The names of the generated types contain the
+   schema version. Change the Go code to use the new names.
+5. Compare `internal/api/openapi.LICENSE` with `LICENSE.md` of the release.
+   Update the file if they differ.
+6. Review all changes and put them in one separate commit.
+
 ## End to end tests
 
 The end to end tests in `e2e_tests` run the proxy in process against a real
