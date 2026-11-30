@@ -41,6 +41,7 @@ linters:
         - os.Remove
         - (*compress/gzip.Writer).Close
     forbidigo:
+      analyze-types: true
       forbid:
         # Built-in bootstrapping functions.
         - pattern: ^print(ln)?$
@@ -178,22 +179,6 @@ linters:
         - after-block
   exclusions:
     generated: lax
-    rules:
-      - linters:
-          - staticcheck
-        paths:
-          - internal/api
-        text: "ST1003:"
-      - linters:
-          - revive
-        paths:
-          - internal/api
-        text: "var-naming: method .*"
-      - linters:
-          - revive
-        # It's useful to have a sort and API package but revive disagrees.
-        source: '^package (api)$'
-        text: var-naming
     paths:
       - third_party$
       - builtin$
