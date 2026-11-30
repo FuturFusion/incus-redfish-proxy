@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -45,22 +44,19 @@ var incudedPathPrefixes = []string{
 }
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Println("usage: redfish-openapi-filter <output-filename>")
+	if len(os.Args) < 3 {
+		fmt.Println("usage: redfish-openapi-filter <source-filename> <output-filename>")
 		os.Exit(1)
 	}
 
-	output := os.Args[1]
+	source := os.Args[1]
+	output := os.Args[2]
 
-	resp, err := http.Get("http://redfish.dmtf.org/schemas/v1/openapi.yaml")
+	in, err := os.Open(source)
 	die(err)
+	defer in.Close()
 
-	defer func() {
-		err := resp.Body.Close()
-		die(err)
-	}()
-
-	dec := yaml.NewDecoder(resp.Body)
+	dec := yaml.NewDecoder(in)
 
 	data := struct {
 		Components map[string]any `yaml:"components"`
