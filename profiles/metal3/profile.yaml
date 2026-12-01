@@ -1,0 +1,7 @@
+version: 1
+name: metal3
+description: Best effort support for Metal3 with one time boots and boots from the root disk.
+
+virtual_media:
+  boot_override_once: true
+  boot_override_hdd: true
