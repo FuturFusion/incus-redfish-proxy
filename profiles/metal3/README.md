@@ -21,7 +21,67 @@ client versions.
 
 ### Manual check
 
-- Date: 2026-12-01
+Both checks are from 2026-12-01.
+
+#### Metal3 with a real instance
+
+- Versions: baremetal-operator v0.14.3, ironic-standalone-operator v0.12.0,
+  the Ironic 39.0 container image (`release-39.0`), k3s v1.36.6 and Incus 7.6
+- Method: Metal3 ran in one virtual machine. It controlled a second, empty
+  virtual machine with UEFI through the proxy. Secure boot was off. All images
+  used HTTP. A packet capture recorded the Redfish requests. The console showed
+  the boot device of the live images, of the installed disks and of the agent
+  boot in step 4. Other agent boots were checked by the result in Metal3.
+
+These steps passed:
+
+1. Registration and inspection: the host became `available` after an inspection
+   with the Ironic agent. Ironic booted the agent from `Cd` with `Once`.
+2. Live ISO image (a disk image for an optical drive): Ironic ejected the agent
+   image, inserted the live image and set `Cd` with `Continuous`. The live image
+   booted.
+3. Disk install: the instance booted from the root disk, also after a hard
+   reboot through Metal3.
+4. Cleaning of metadata and live ISO image after the disk install: the agent
+   booted from `Cd` while the disk still had a bootable system. After the
+   cleaning, the live image booted.
+5. Boot order conflict: the network interface and the root disk both had
+   priority 1. The proxy refused `Hdd` with 409, for `Continuous` and for the
+   second attempt of Ironic with `Once`. The error message of the BareMetalHost
+   contained the reason. After the conflict was fixed, Metal3 cleaned and
+   installed the host again without other changes. The firmware then started
+   the boot loader from the root disk. The check did not wait for the login
+   prompt.
+6. Streaming with the profile from [Large images](#large-images): the agent
+   image (412 MB) and a live ISO image booted. This step did not include a disk
+   install.
+
+At the end of a disk install, Ironic sent these requests in this order. The
+instance was running and the agent image was inserted:
+
+1. Set `Hdd` with `Continuous`.
+2. Eject the ISO image.
+3. Set the boot mode.
+4. Set `Hdd` without `BootSourceOverrideEnabled`.
+5. Power off with `ForceOff`, then power on.
+
+Before step 5, Ironic logged that its soft power off timed out after 30 seconds.
+The cause is not known. Both completed disk installs showed this.
+
+Ironic also logged errors or warnings about the missing session login,
+`Links/Chassis`, `EthernetInterfaces` and allowed reset values. They did not
+stop the steps. The operator logged one reconcile error after the inspection.
+Its cause is not known, but the host still became `available`.
+
+Metal3 read the BIOS attributes. Its HostFirmwareSettings contained Incus
+settings, for example `volatile.uuid`. The check did not change them.
+
+The check did not cover HTTPS images, downloads that reach the read timeout,
+BIOS changes, secure boot, firmware updates or Red Hat Advanced Cluster
+Management.
+
+#### Ironic and sushy with a fake Incus client
+
 - Versions: the published Ironic 39.0.0 and sushy 5.14.0
 - Method: Ironic helper functions and sushy calls sent requests to the proxy
   code with this profile and a fake Incus client. Nothing changed the requests
@@ -29,9 +89,9 @@ client versions.
 
 These steps passed:
 
-1. Disk install: insert an ISO image (a disk image for an optical drive), set
-   the boot mode, boot from `Cd` with `Once`, power on, power off, eject the ISO
-   image, set `Hdd` with `Continuous`, power on.
+1. Disk install: insert an ISO image, set the boot mode, boot from `Cd` with
+   `Once`, power on, power off, eject the ISO image, set `Hdd` with
+   `Continuous`, power on.
 2. Live ISO image after the disk install: power off, insert an ISO image, change
    the target from `Hdd` to `Cd`. Then change the target back to `Hdd`.
 3. Cleanup: read the media, eject the media, check that the device is empty. If
@@ -39,9 +99,7 @@ These steps passed:
 4. Live ISO image without an earlier override: insert an ISO image, set `Cd`
    with `Continuous`, power on.
 
-The check did not run a real instance, a complete Ironic service, Metal3 or Red Hat
-Advanced Cluster Management. It used a small image over HTTP, not HTTPS. It did
-not cover inspection, BIOS settings, secure boot or firmware updates.
+This check used a small image over HTTP.
 
 ## Access
 
@@ -67,7 +125,7 @@ spec:
 
 Replace the IP address and the port with those of the proxy. This format comes
 from the source code of the Metal3 baremetal-operator v0.14.3. The manual check
-did not include a running operator.
+with Metal3 used it.
 
 Metal3 also needs a secret. Set `credentialsName` to its name. The secret needs
 a non-empty `username` and `password`. The proxy does not check these values.
