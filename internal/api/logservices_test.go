@@ -125,10 +125,10 @@ func logServiceIDs(services []*schemas.LogService) []string {
 }
 
 // rawRequest sends a request without gofish, which hides the response of a failed request.
-func rawRequest(t *testing.T, client api.IncusClient, method string, url string) (int, http.Header) {
+func rawRequest(t *testing.T, client api.IncusClient, method string, url string, opts ...api.Option) (int, http.Header) {
 	t.Helper()
 
-	server := httptest.NewServer(api.NewHandler("test-instance", client))
+	server := httptest.NewServer(api.NewHandler("test-instance", client, opts...))
 	t.Cleanup(server.Close)
 
 	req, err := http.NewRequestWithContext(t.Context(), method, server.URL+url, nil)
