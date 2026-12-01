@@ -8,10 +8,12 @@
   `secure_boot.enable_requires_power_off`, `secure_boot.reset_keys.types`.
   Operations Center sent no BIOS PATCH and enrolled the keys from media.
 
-Virtual media is inserted and ejected by a PATCH of the resource. The device
-also offers `USBStick`. Operations Center inserted the raw images as a USB
-stick and booted with the target `Usb`. The BMC
-answers a PATCH with the changed resource. The device shows below `Systems`
+Virtual media is inserted and ejected by a PATCH of the resource. The answer to
+a GET of the device lists PATCH in the `Allow` header. Some clients need this
+header to insert media, because the device has no insert action. The BMC answers
+a PATCH with the changed resource. This answer does not have the header. The
+device also offers `USBStick`. Operations Center inserted the raw images as a
+USB stick and booted with the target `Usb`. The device shows below `Systems`
 and below `Managers`. Operations Center inserted through `Systems` and ejected
 through `Managers`. A reset of the secure boot keys
 takes effect on the next power on. The BMC publishes no key databases, so the
@@ -44,6 +46,9 @@ Not modeled by the proxy:
 - The message ID of the answer to `ResetKeys`. The BMC answers
   `ExtendedError.1.2.RebootRequired`, the proxy `Base.1.18.ResetRequired`.
 - The member ID `EXT1` of the virtual media. The profile uses `CD`.
+- The missing eject action. The BMC offers no actions for the device. The
+  profile offers `EjectMedia`, so some clients eject with a POST instead of a
+  PATCH.
 - The media type `Floppy`.
 - One insert PATCH took 49 seconds.
 - The boot target `Hdd`. The BMC offers it, but the recording never sets it, so

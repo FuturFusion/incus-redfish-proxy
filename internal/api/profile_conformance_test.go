@@ -886,6 +886,11 @@ func conformanceVirtualMediaActions(t *testing.T, p profile.Profile) {
 	require.Equal(t, p.VirtualMedia.Insert == profile.MediaInsertStandard, actions.InsertMedia.Target != "", "the standard action is only published for standard")
 	require.Equal(t, p.VirtualMedia.Insert == profile.MediaInsertOEM, findOEMInsertTarget(actions.Oem, 3) != "", "the OEM action is only published for oem")
 	require.Equal(t, p.VirtualMedia.Insert == profile.MediaInsertStandard && p.VirtualMedia.ActionInfo, actions.InsertMedia.ActionInfo != "", "the action info is only published for standard with action_info")
+
+	resp, err := client.Get(virtualMediaPath)
+	require.NoError(t, err, "read the virtual media")
+	resp.Body.Close()
+	require.Equal(t, p.VirtualMedia.Insert == profile.MediaInsertPatch, resp.Header.Get("Allow") != "", "a GET of the device has the Allow header exactly when virtual_media.insert is patch")
 }
 
 func conformanceVirtualMediaHiddenPaths(t *testing.T, p profile.Profile) {

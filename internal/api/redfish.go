@@ -447,10 +447,24 @@ func (s redfishServer) GetRedfishV1ManagersManagerIDVirtualMediaVirtualMediaID(w
 }
 
 func (s redfishServer) getVirtualMedia(w http.ResponseWriter, slot mediaSlot) {
-	instance, _, err := s.client.GetInstance(s.instanceName)
+	media, err := s.virtualMedia(slot)
 	if err != nil {
 		respondStatusError(w, err)
 		return
+	}
+
+	// Without an insert action, some clients only insert with a PATCH if this header lists it.
+	if s.profile.VirtualMedia.Insert == profile.MediaInsertPatch {
+		w.Header().Set("Allow", "GET, HEAD, PATCH")
+	}
+
+	response(w, media)
+}
+
+func (s redfishServer) virtualMedia(slot mediaSlot) (virtualMediaGetResponse, error) {
+	instance, _, err := s.client.GetInstance(s.instanceName)
+	if err != nil {
+		return virtualMediaGetResponse{}, err
 	}
 
 	device, inserted := instance.Devices[bootMediaDeviceName]
@@ -469,7 +483,7 @@ func (s redfishServer) getVirtualMedia(w http.ResponseWriter, slot mediaSlot) {
 
 	base := slot.path()
 
-	response(w, virtualMediaGetResponse{
+	return virtualMediaGetResponse{
 		VirtualMediaV170VirtualMedia: VirtualMediaV170VirtualMedia{
 			OdataID:              ref(base),
 			OdataType:            ref("#VirtualMedia.v1_7_0.VirtualMedia"),
@@ -485,7 +499,7 @@ func (s redfishServer) getVirtualMedia(w http.ResponseWriter, slot mediaSlot) {
 			VerifyCertificate:    ref(false),
 		},
 		Actions: s.virtualMediaActions(base),
-	})
+	}, nil
 }
 
 func (s redfishServer) virtualMediaTypes() *[]VirtualMediaV170MediaType {
@@ -794,7 +808,13 @@ func (s redfishServer) patchVirtualMedia(w http.ResponseWriter, r *http.Request,
 	}
 
 	s.respondPatch(w, r, func(w http.ResponseWriter, _ *http.Request) {
-		s.getVirtualMedia(w, slot)
+		media, err := s.virtualMedia(slot)
+		if err != nil {
+			respondStatusError(w, err)
+			return
+		}
+
+		response(w, media)
 	})
 }
 
