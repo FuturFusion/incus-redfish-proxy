@@ -1,0 +1,10 @@
+version: 1
+name: e2e-hdd
+description: The boot override may be Once and may boot from the root disk. The POST leaves time to attach to the console.
+
+virtual_media:
+  boot_override_once: true
+  boot_override_hdd: true
+
+power:
+  post_duration: 15s

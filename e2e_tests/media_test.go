@@ -82,8 +82,14 @@ func (p *proxy) bootOverride(t *testing.T) (string, []string) {
 func (p *proxy) setBootOverride(t *testing.T, enabled string) response {
 	t.Helper()
 
+	return p.setBootTarget(t, "Cd", enabled)
+}
+
+func (p *proxy) setBootTarget(t *testing.T, target string, enabled string) response {
+	t.Helper()
+
 	return p.do(t, http.MethodPatch, p.systemPath(), map[string]any{
-		"Boot": map[string]string{"BootSourceOverrideEnabled": enabled, "BootSourceOverrideTarget": "Cd"},
+		"Boot": map[string]string{"BootSourceOverrideEnabled": enabled, "BootSourceOverrideTarget": target},
 	})
 }
 
