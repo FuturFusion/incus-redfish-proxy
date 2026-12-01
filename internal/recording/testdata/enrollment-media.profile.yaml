@@ -53,6 +53,7 @@ virtual_media:
   oem_action: InsertVirtualMedia    # not used with insert patch
   insert_response: "204"            # not used with insert patch, the BMC answered 200
   boot_override_once: true          # seq 1; published Once, Disabled
+  boot_override_hdd: false          # no evidence; no allowable targets published, no PATCH with Hdd
   action_info: true                 # not used with insert patch
   refused_parameters:
     names: []                       # not used with insert patch

@@ -214,23 +214,23 @@ func TestRedfishServer_consumeBootOnce(t *testing.T) {
 	}}}
 	server := NewRedfishServer("test-instance", client, WithProfile(p))
 
-	err := server.setBootOverride(ComputerSystemV1290BootSourceOverrideEnabledOnce)
+	err := server.setBootOverride(bootOverride{enabled: ComputerSystemV1290BootSourceOverrideEnabledOnce, target: ComputerSystemBootSourceCd})
 	require.NoError(t, err, "set the boot override once")
-	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledOnce, bootOverride(&client.instance), "the override is set once")
+	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledOnce, server.bootOverride(&client.instance).enabled, "the override is set once")
 
 	server.resets.handle(t.Context(), lifecycleEvent(t, incusapi.EventLifecycleInstanceStopped, "/1.0/instances/test-instance", time.Now()))
-	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledOnce, bootOverride(&client.instance), "a power off keeps the override")
+	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledOnce, server.bootOverride(&client.instance).enabled, "a power off keeps the override")
 
 	server.resets.handle(t.Context(), lifecycleEvent(t, incusapi.EventLifecycleInstanceStarted, "/1.0/instances/test-instance", time.Now()))
-	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledDisabled, bootOverride(&client.instance), "the power on drops the override")
+	require.Equal(t, noBootOverride, server.bootOverride(&client.instance), "the power on drops the override")
 	require.NotContains(t, client.instance.Config, bootOnceKey, "the power on clears the boot once marker")
 	require.Equal(t, map[string]string{"type": "disk", "source": "boot-media"}, client.instance.Devices["boot-media"], "the media stays inserted")
 
-	err = server.setBootOverride(ComputerSystemV1290BootSourceOverrideEnabledContinuous)
+	err = server.setBootOverride(bootOverride{enabled: ComputerSystemV1290BootSourceOverrideEnabledContinuous, target: ComputerSystemBootSourceCd})
 	require.NoError(t, err, "set the continuous boot override")
 
 	server.resets.handle(t.Context(), lifecycleEvent(t, incusapi.EventLifecycleInstanceRestarted, "/1.0/instances/test-instance", time.Now()))
-	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledContinuous, bootOverride(&client.instance), "a power on keeps a continuous override")
+	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledContinuous, server.bootOverride(&client.instance).enabled, "a power on keeps a continuous override")
 }
 
 func TestRedfishServer_consumeBootOnceLateEvent(t *testing.T) {
@@ -247,14 +247,14 @@ func TestRedfishServer_consumeBootOnceLateEvent(t *testing.T) {
 	}}}
 	server := NewRedfishServer("test-instance", client, WithProfile(p), WithClock(func() time.Time { return poweredOn.Add(time.Second) }))
 
-	err := server.setBootOverride(ComputerSystemV1290BootSourceOverrideEnabledOnce)
+	err := server.setBootOverride(bootOverride{enabled: ComputerSystemV1290BootSourceOverrideEnabledOnce, target: ComputerSystemBootSourceCd})
 	require.NoError(t, err, "set the boot override once")
 
 	// Run test
 	server.resets.handle(t.Context(), lifecycleEvent(t, incusapi.EventLifecycleInstanceStarted, "/1.0/instances/test-instance", poweredOn))
 
 	// Assert
-	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledOnce, bootOverride(&client.instance), "the event of an earlier power on keeps the override for the next one")
+	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledOnce, server.bootOverride(&client.instance).enabled, "the event of an earlier power on keeps the override for the next one")
 }
 
 func TestRedfishServer_wait(t *testing.T) {
@@ -332,7 +332,7 @@ func TestRedfishServer_resetBootOnceFailure(t *testing.T) {
 	}}}
 	server := NewRedfishServer("test-instance", client, WithProfile(p))
 
-	err := server.setBootOverride(ComputerSystemV1290BootSourceOverrideEnabledOnce)
+	err := server.setBootOverride(bootOverride{enabled: ComputerSystemV1290BootSourceOverrideEnabledOnce, target: ComputerSystemBootSourceCd})
 	require.NoError(t, err, "set the boot override once")
 
 	client.updateErr = func(*incusapi.Instance) error {
@@ -346,7 +346,7 @@ func TestRedfishServer_resetBootOnceFailure(t *testing.T) {
 	// Assert
 	require.Equal(t, http.StatusNoContent, rec.Code, "the reset succeeds, as the power state changed")
 	require.Equal(t, []string{"start"}, client.actions, "the reset starts the instance")
-	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledOnce, bootOverride(&client.instance), "the override stays for the power on hook")
+	require.Equal(t, ComputerSystemV1290BootSourceOverrideEnabledOnce, server.bootOverride(&client.instance).enabled, "the override stays for the power on hook")
 }
 
 func TestRedfishServer_resetDelay(t *testing.T) {

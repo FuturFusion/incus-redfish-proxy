@@ -203,6 +203,21 @@ Limitations:
   order. Incus marks the instance with `volatile.vm.needs_reset`, so the next
   reboot from within the guest becomes a full restart. That restart no longer
   boots the virtual media.
+- `BootSourceOverrideTarget: Hdd` boots from the root disk, if the profile
+  offers it. The proxy never changes the root disk, because Incus removes a disk
+  and adds it again to change its `boot.priority`. If another disk or network
+  interface has the same or a higher priority, the request fails with 409 and
+  the message names the device. The root disk has the priority 1 by default, all
+  other devices have 0. To fix a conflict, stop the instance. Then lower the
+  priority of the other device, or raise the priority of the root disk to at
+  least 1 and above all other devices. The proxy checks the order only when a
+  client sets the target. A later change of the Incus devices can change the
+  boot order.
+- `BootSourceOverrideTarget: Cd` and `Usb` give the virtual media the
+  `boot.priority` 10. If another disk or network interface has the priority 10
+  or higher, the media gets the highest priority of these devices plus 1. The
+  proxy sets this priority only when a client sets the override. After a later
+  change of the Incus devices, set the override again.
 - Streamed media requires the proxy to run on the Incus host, see above.
 
 ## Library

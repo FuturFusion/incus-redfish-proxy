@@ -24,6 +24,8 @@ const postDuration = 30 * time.Second
 // GRUB of the Alpine image shows this header in its menu and on its command line.
 const grubHeader = "GNU GRUB"
 
+const shellPrompt = ":~# "
+
 // console is the text console of a VM. It records what the VM writes and sends keys to the VM.
 type console struct {
 	mu     sync.Mutex
@@ -118,6 +120,28 @@ func (c *console) send(t *testing.T, keys string) {
 	require.NoError(t, err, "send %q to the console", keys)
 }
 
+// startAlpine boots Linux from the GRUB menu at the position menu. It returns the position after the first shell prompt.
+func (c *console) startAlpine(t *testing.T, menu int) int {
+	t.Helper()
+
+	c.send(t, "c")
+	prompt := c.waitFor(t, menu, "grub>", time.Minute)
+
+	c.send(t, "linux /boot/vmlinuz-virt modules=loop,squashfs,sd-mod,usb-storage console=ttyS0,115200\r")
+	prompt = c.waitFor(t, prompt, "grub>", time.Minute)
+
+	c.send(t, "initrd /boot/initramfs-virt\r")
+	prompt = c.waitFor(t, prompt, "grub>", time.Minute)
+
+	c.send(t, "boot\r")
+	login := c.waitFor(t, prompt, "login:", 3*time.Minute)
+
+	// The live system of Alpine has no root password.
+	c.send(t, "root\r")
+
+	return c.waitFor(t, login, shellPrompt, time.Minute)
+}
+
 func instancePid(t *testing.T, name string) int64 {
 	t.Helper()
 
@@ -157,21 +181,7 @@ func TestPower_POSTDuration(t *testing.T) {
 
 	// Run test: reset from inside the VM. GRUB of the Alpine image has no reboot command.
 	// So boot Linux with a console on the serial port and reboot it.
-	c.send(t, "c")
-	prompt := c.waitFor(t, menu, "grub>", time.Minute)
-
-	c.send(t, "linux /boot/vmlinuz-virt modules=loop,squashfs,sd-mod,usb-storage console=ttyS0,115200\r")
-	prompt = c.waitFor(t, prompt, "grub>", time.Minute)
-
-	c.send(t, "initrd /boot/initramfs-virt\r")
-	prompt = c.waitFor(t, prompt, "grub>", time.Minute)
-
-	c.send(t, "boot\r")
-	login := c.waitFor(t, prompt, "login:", 3*time.Minute)
-
-	// The live system of Alpine has no root password.
-	c.send(t, "root\r")
-	c.waitFor(t, login, ":~# ", time.Minute)
+	c.startAlpine(t, menu)
 	pid := instancePid(t, vm)
 
 	// The command line shows the header too, so only output after the reboot counts.

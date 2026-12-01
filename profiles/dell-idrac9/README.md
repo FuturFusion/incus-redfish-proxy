@@ -56,3 +56,7 @@ Not modeled by the proxy:
 - The media types per location. Below `Managers`, the BMC offers `USBStick` on
   a separate device. The profile offers `CD`, `DVD` and `USBStick` on the one
   device at both locations, like the device below `Systems`.
+- The boot target `Hdd`. The BMC offers it, but the recording never sets it, so
+  it does not show how the BMC behaves. For now, the profile does not offer
+  `Hdd`. A new draft has `boot_override_hdd: true`, and the comparison shows
+  this difference.

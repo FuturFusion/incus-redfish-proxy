@@ -33,3 +33,7 @@ Not modeled by the proxy:
 - The OEM post state of the server.
 - The message ID of the answer to `ResetKeys`. The BMC answers
   `iLO.2.25.SystemResetRequired`, the proxy `Base.1.18.ResetRequired`.
+- The boot target `Hdd`. The BMC offers it, but the recording never sets it, so
+  it does not show how the BMC behaves. For now, the profile does not offer
+  `Hdd`. A new draft has `boot_override_hdd: true`, and the comparison shows
+  this difference.

@@ -50,6 +50,7 @@ virtual_media:
   oem_action: InsertVirtualMedia    # oem only
   insert_response: "204"            # 204 | 202-task | 200 | 200-error, also the eject actions
   boot_override_once: false         # true: offer BootSourceOverrideEnabled Once, the next power on drops it
+  boot_override_hdd: false          # true: offer BootSourceOverrideTarget Hdd, refused if another device could boot before the root disk
   action_info: true                 # false: publish no @Redfish.ActionInfo for InsertMedia
   refused_parameters:
     names: []                       # InsertMedia parameters the BMC refuses, like MediaType

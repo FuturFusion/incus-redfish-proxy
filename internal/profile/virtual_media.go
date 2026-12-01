@@ -77,6 +77,9 @@ type VirtualMedia struct {
 	// BootOverrideOnce also offers BootSourceOverrideEnabled Once. Without it, the proxy offers Disabled and Continuous, as before profiles existed.
 	BootOverrideOnce bool `yaml:"boot_override_once"`
 
+	// BootOverrideHdd also offers BootSourceOverrideTarget Hdd, the root disk. It needs no virtual media.
+	BootOverrideHdd bool `yaml:"boot_override_hdd"`
+
 	Delivery Delivery `yaml:"delivery"`
 	Stream   Stream   `yaml:"stream"`
 

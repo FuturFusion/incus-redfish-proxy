@@ -79,6 +79,9 @@ var conformanceScenarios = []conformanceScenario{
 	{name: "power-post-absent", applies: not(hasPOST), run: conformancePowerPOSTAbsent},
 	{name: "boot-override-continuous", applies: not(bootOverrideOnce), run: conformanceBootOverride(schemas.ContinuousBootSourceOverrideEnabled, schemas.ContinuousBootSourceOverrideEnabled)},
 	{name: "boot-override-once", applies: bootOverrideOnce, run: conformanceBootOverride(schemas.OnceBootSourceOverrideEnabled, schemas.DisabledBootSourceOverrideEnabled)},
+	{name: "boot-override-hdd-continuous", applies: bootOverrideHdd, run: conformanceBootOverrideHdd(schemas.ContinuousBootSourceOverrideEnabled, schemas.ContinuousBootSourceOverrideEnabled)},
+	{name: "boot-override-hdd-once", applies: allOf(bootOverrideHdd, bootOverrideOnce), run: conformanceBootOverrideHdd(schemas.OnceBootSourceOverrideEnabled, schemas.DisabledBootSourceOverrideEnabled)},
+	{name: "boot-override-hdd-absent", applies: not(bootOverrideHdd), run: conformanceBootOverrideHddAbsent},
 	{name: "overlay", applies: func(p profile.Profile) bool { return len(p.Overlay) > 0 }, run: conformanceOverlay},
 }
 
@@ -116,6 +119,10 @@ func databaseWritable(p profile.Profile) bool {
 
 func bootOverrideOnce(p profile.Profile) bool {
 	return p.VirtualMedia.BootOverrideOnce
+}
+
+func bootOverrideHdd(p profile.Profile) bool {
+	return p.VirtualMedia.BootOverrideHdd
 }
 
 func hasUnlistedResetType(p profile.Profile) bool {
@@ -355,6 +362,14 @@ func fakeIncus(instance incusapi.Instance) *mock.IncusClientMock {
 			}
 
 			maps.Copy(current.ExpandedConfig, instance.Config)
+
+			// The same applies to the devices.
+			current.ExpandedDevices = maps.Clone(instance.ExpandedDevices)
+			if current.ExpandedDevices == nil {
+				current.ExpandedDevices = incusapi.DevicesMap{}
+			}
+
+			maps.Copy(current.ExpandedDevices, instance.Devices)
 
 			return &current, "", nil
 		},
@@ -1242,6 +1257,42 @@ func conformanceBootOverride(enabled schemas.BootSourceOverrideEnabled, wantAfte
 
 		require.Equal(t, wantAfterPowerOn, getSystem(t, client).Boot.BootSourceOverrideEnabled, "the power on drops a one time override only")
 	}
+}
+
+func conformanceBootOverrideHdd(enabled schemas.BootSourceOverrideEnabled, wantAfterPowerOn schemas.BootSourceOverrideEnabled) func(t *testing.T, p profile.Profile) {
+	return func(t *testing.T, p profile.Profile) {
+		t.Helper()
+
+		client := setup(t, fakeIncus(incusapi.Instance{Status: "Stopped", ExpandedDevices: incusapi.DevicesMap{"root": {"type": "disk", "path": "/"}}}), api.WithProfile(p))
+
+		require.Contains(t, getSystem(t, client).Boot.AllowableBootSourceOverrideTargetValues, schemas.HddBootSource, "Hdd is offered")
+
+		resp, err := client.Patch(systemPath, map[string]any{"Boot": map[string]any{"BootSourceOverrideEnabled": enabled, "BootSourceOverrideTarget": schemas.HddBootSource}})
+		require.NoError(t, err, "boot from the root disk without media")
+		resp.Body.Close()
+
+		boot := getSystem(t, client).Boot
+		require.Equal(t, enabled, boot.BootSourceOverrideEnabled, "the system shows the boot override")
+		require.Equal(t, schemas.HddBootSource, boot.BootSourceOverrideTarget, "the system shows the target")
+
+		resetSystem(t, client, profile.ResetTypeOn)
+
+		require.Equal(t, wantAfterPowerOn, getSystem(t, client).Boot.BootSourceOverrideEnabled, "the power on drops a one time override only")
+	}
+}
+
+func conformanceBootOverrideHddAbsent(t *testing.T, p profile.Profile) {
+	t.Helper()
+
+	incusClient := fakeIncus(incusapi.Instance{Status: "Stopped", ExpandedDevices: incusapi.DevicesMap{"root": {"type": "disk", "path": "/"}}})
+	client := setup(t, incusClient, api.WithProfile(p))
+
+	require.NotContains(t, getSystem(t, client).Boot.AllowableBootSourceOverrideTargetValues, schemas.HddBootSource, "Hdd is not offered")
+
+	resp, err := client.Patch(systemPath, map[string]any{"Boot": map[string]any{"BootSourceOverrideEnabled": schemas.ContinuousBootSourceOverrideEnabled, "BootSourceOverrideTarget": schemas.HddBootSource}})
+
+	require.Equal(t, http.StatusBadRequest, answerOf(t, resp, err).status, "Hdd is refused")
+	require.Empty(t, incusClient.UpdateInstanceCalls(), "the refusal changes nothing")
 }
 
 func getSystem(t *testing.T, client *gofish.APIClient) *schemas.ComputerSystem {

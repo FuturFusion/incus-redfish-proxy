@@ -46,3 +46,7 @@ Not modeled by the proxy:
 - The member ID `EXT1` of the virtual media. The profile uses `CD`.
 - The media type `Floppy`.
 - One insert PATCH took 49 seconds.
+- The boot target `Hdd`. The BMC offers it, but the recording never sets it, so
+  it does not show how the BMC behaves. For now, the profile does not offer
+  `Hdd`. A new draft has `boot_override_hdd: true`, and the comparison shows
+  this difference.
