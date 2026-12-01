@@ -45,6 +45,7 @@ Embedded profiles:
 | `dell-idrac9`          | Like Dell iDRAC 9. Pending BIOS settings, secure boot databases written over Redfish.                   |
 | `hpe-ilo5`             | Like HPE iLO 5. Success inside an error object, keys reset on the next power on.                        |
 | `lenovo-xcc`           | Like Lenovo XClarity Controller. Virtual media inserted by a PATCH, keys reset on the next power on.    |
+| `metal3`               | For Metal3 with Ironic and sushy, best effort. One time boots and boots from the root disk.             |
 | `no-secure-boot-write` | Secure boot databases are read only over Redfish. Keys can only be reset.                               |
 | `oem-media`            | Virtual media is only inserted through an OEM action, answered with a task.                             |
 | `stream-media`         | Virtual media is streamed with range requests while the server reads it.                                |

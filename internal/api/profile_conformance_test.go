@@ -261,6 +261,15 @@ func applicableScenarios(p profile.Profile) []conformanceScenario {
 	return slices.DeleteFunc(slices.Clone(conformanceScenarios), func(scenario conformanceScenario) bool { return !scenario.applies(p) })
 }
 
+func cloneDevices(devices incusapi.DevicesMap) incusapi.DevicesMap {
+	cloned := maps.Clone(devices)
+	for name, device := range cloned {
+		cloned[name] = maps.Clone(device)
+	}
+
+	return cloned
+}
+
 func fakeIncus(instance incusapi.Instance) *mock.IncusClientMock {
 	var mu sync.Mutex
 
@@ -268,10 +277,13 @@ func fakeIncus(instance incusapi.Instance) *mock.IncusClientMock {
 
 	clone := func(put incusapi.InstancePut) incusapi.InstancePut {
 		put.Config = maps.Clone(put.Config)
-		put.Devices = maps.Clone(put.Devices)
+		put.Devices = cloneDevices(put.Devices)
 
 		return put
 	}
+
+	instance.InstancePut = clone(instance.InstancePut)
+	instance.ExpandedDevices = cloneDevices(instance.ExpandedDevices)
 
 	return &mock.IncusClientMock{
 		HasExtensionFunc: func(extension string) bool {
@@ -364,12 +376,12 @@ func fakeIncus(instance incusapi.Instance) *mock.IncusClientMock {
 			maps.Copy(current.ExpandedConfig, instance.Config)
 
 			// The same applies to the devices.
-			current.ExpandedDevices = maps.Clone(instance.ExpandedDevices)
+			current.ExpandedDevices = cloneDevices(instance.ExpandedDevices)
 			if current.ExpandedDevices == nil {
 				current.ExpandedDevices = incusapi.DevicesMap{}
 			}
 
-			maps.Copy(current.ExpandedDevices, instance.Devices)
+			maps.Copy(current.ExpandedDevices, cloneDevices(instance.Devices))
 
 			return &current, "", nil
 		},
