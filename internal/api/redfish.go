@@ -1388,15 +1388,12 @@ func (s redfishServer) GetRedfishV1SystemsComputerSystemID(w http.ResponseWriter
 		}
 	}
 
+	override := s.bootOverride(instance)
 	boot := systemBoot{
-		BootSourceOverrideEnabled:                bootOverride(instance),
+		BootSourceOverrideEnabled:                override.enabled,
 		BootSourceOverrideEnabledAllowableValues: s.bootSourceOverrideEnabledValues(),
-		BootSourceOverrideTarget:                 ComputerSystemBootSourceNone,
+		BootSourceOverrideTarget:                 override.target,
 		BootSourceOverrideTargetAllowableValues:  s.bootSourceOverrideTargetValues(),
-	}
-
-	if boot.BootSourceOverrideEnabled != ComputerSystemV1290BootSourceOverrideEnabledDisabled {
-		boot.BootSourceOverrideTarget = bootSourceOfMedia(deviceMediaType(instance.Devices[bootMediaDeviceName]))
 	}
 
 	actions := &computerSystemActions{
@@ -1600,38 +1597,34 @@ func (s redfishServer) PatchRedfishV1SystemsComputerSystemID(w http.ResponseWrit
 	device, inserted := instance.Devices[bootMediaDeviceName]
 	mediaTarget := bootSourceOfMedia(deviceMediaType(device))
 
-	enabled := bootOverride(instance)
-	target := ComputerSystemBootSourceNone
-	if enabled != ComputerSystemV1290BootSourceOverrideEnabledDisabled {
-		target = mediaTarget
-	}
+	override := s.bootOverride(instance)
 
 	if request.Boot.BootSourceOverrideEnabled != nil {
-		enabled = *request.Boot.BootSourceOverrideEnabled
+		override.enabled = *request.Boot.BootSourceOverrideEnabled
 	}
 
 	if request.Boot.BootSourceOverrideTarget != nil {
-		target = *request.Boot.BootSourceOverrideTarget
+		override.target = *request.Boot.BootSourceOverrideTarget
 	}
 
-	if !slices.Contains(s.bootSourceOverrideEnabledValues(), enabled) {
-		responseErrWithMessage(w, http.StatusBadRequest, fmt.Sprintf("BootSourceOverrideEnabled value %q is not supported", enabled))
+	if !slices.Contains(s.bootSourceOverrideEnabledValues(), override.enabled) {
+		responseErrWithMessage(w, http.StatusBadRequest, fmt.Sprintf("BootSourceOverrideEnabled value %q is not supported", override.enabled))
 		return
 	}
 
-	if !slices.Contains(s.bootSourceOverrideTargetValues(), target) {
-		responseErrWithMessage(w, http.StatusBadRequest, fmt.Sprintf("BootSourceOverrideTarget value %q is not supported", target))
+	if !slices.Contains(s.bootSourceOverrideTargetValues(), override.target) {
+		responseErrWithMessage(w, http.StatusBadRequest, fmt.Sprintf("BootSourceOverrideTarget value %q is not supported", override.target))
 		return
 	}
 
 	// A disabled override ignores the target, an enabled one needs it.
-	override := enabled != ComputerSystemV1290BootSourceOverrideEnabledDisabled
-	if override && inserted && target != mediaTarget {
-		responseErrWithMessage(w, http.StatusBadRequest, fmt.Sprintf("BootSourceOverrideEnabled %q requires BootSourceOverrideTarget %q", enabled, mediaTarget))
+	enabled := override.enabled != ComputerSystemV1290BootSourceOverrideEnabledDisabled
+	if enabled && inserted && override.target != mediaTarget {
+		responseErrWithMessage(w, http.StatusBadRequest, fmt.Sprintf("BootSourceOverrideEnabled %q requires BootSourceOverrideTarget %q", override.enabled, mediaTarget))
 		return
 	}
 
-	err = s.setBootOverride(enabled)
+	err = s.setBootOverride(override)
 	if err != nil {
 		respondStatusError(w, err)
 		return
