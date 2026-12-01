@@ -147,6 +147,7 @@ Keys: 2 of 6 profile keys equal in both drafts
 | secure_boot.reset_keys.unreachable.for      | gap      | gap      |             |
 | secure_boot.reset_keys.visible_after        | gap      | gap      |             |
 | virtual_media.action_info                   | gap      | gap      |             |
+| virtual_media.boot_override_hdd             | gap      | gap      |             |
 | virtual_media.boot_override_once            | observed | gap      |             |
 | virtual_media.delivery                      | gap      | gap      |             |
 | virtual_media.id                            | observed | gap      | ref≠cand    |
@@ -288,6 +289,8 @@ Values and sequence numbers of the keys:
   - both drafts: `"0s"`
 - `virtual_media.action_info`:
   - both drafts: `true`
+- `virtual_media.boot_override_hdd`:
+  - both drafts: `false`
 - `virtual_media.boot_override_once`:
   - both drafts: `false`
   - reference seq: 1

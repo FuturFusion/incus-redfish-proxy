@@ -53,6 +53,7 @@ virtual_media:
   oem_action: InsertVirtualMedia    # seq 2
   insert_response: "202-task"       # seq 2
   boot_override_once: true          # seq 1
+  boot_override_hdd: false          # no evidence; no allowable targets published, no PATCH with Hdd
   action_info: true                 # not used with insert oem
   refused_parameters:
     names: []                       # not used with insert oem

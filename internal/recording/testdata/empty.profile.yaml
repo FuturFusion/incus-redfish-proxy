@@ -53,6 +53,7 @@ virtual_media:
   oem_action: InsertVirtualMedia    # no evidence
   insert_response: "204"            # no evidence
   boot_override_once: false         # no evidence; no allowable values published, no PATCH with Once
+  boot_override_hdd: false          # no evidence; no allowable targets published, no PATCH with Hdd
   action_info: true                 # no evidence; no read of a virtual media device shows the InsertMedia action
   refused_parameters:
     names: []                       # no evidence; Operations Center inserted no media

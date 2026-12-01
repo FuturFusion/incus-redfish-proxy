@@ -312,6 +312,7 @@ func defaultValues() map[string]value {
 		"virtual_media.oem_action":               {yaml: "InsertVirtualMedia"},
 		"virtual_media.insert_response":          {yaml: quote(string(profile.InsertResponseNoContent))},
 		"virtual_media.boot_override_once":       {yaml: "false"},
+		"virtual_media.boot_override_hdd":        {yaml: "false"},
 		"virtual_media.action_info":              {yaml: "true"},
 		"virtual_media.refused_parameters.names": {yaml: "[]"},
 		"virtual_media.refused_parameters.error": {yaml: yamlError(400, "Base.1.18.ActionParameterUnknown")},

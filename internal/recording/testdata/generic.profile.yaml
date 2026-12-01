@@ -56,6 +56,7 @@ virtual_media:
   oem_action: InsertVirtualMedia    # not used with insert standard
   insert_response: "204"            # seq 8
   boot_override_once: false         # seq 1
+  boot_override_hdd: false          # no evidence; no allowable targets published, no PATCH with Hdd
   action_info: true                 # no evidence; no read of a virtual media device shows the InsertMedia action
   refused_parameters:
     names: []                       # seq 8; the first insert was accepted

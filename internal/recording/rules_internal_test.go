@@ -939,3 +939,75 @@ func TestInsertActionInfo(t *testing.T) {
 		})
 	}
 }
+
+func TestBootOverrideHdd(t *testing.T) {
+	t.Parallel()
+
+	const system = "https://bmc.example.com/redfish/v1/Systems/1"
+
+	get := func(seq int64, body string) Exchange {
+		return Exchange{Sequence: seq, Method: "GET", URL: system, Status: 200, ResponseBody: body}
+	}
+
+	patch := func(seq int64, status int, target string) Exchange {
+		return Exchange{Sequence: seq, Method: "PATCH", URL: system, Status: status, RequestBody: `{"Boot": {"BootSourceOverrideTarget": "` + target + `"}}`}
+	}
+
+	noEvidence := value{yaml: "false", reason: "no allowable targets published, no PATCH with Hdd"}
+
+	tests := []struct {
+		name      string
+		exchanges []Exchange
+
+		want value
+	}{
+		{
+			name:      "no evidence",
+			exchanges: []Exchange{get(1, `{"Boot": {}}`)},
+			want:      noEvidence,
+		},
+		{
+			name:      "published with Hdd",
+			exchanges: []Exchange{get(1, `{"Boot": {"BootSourceOverrideTarget@Redfish.AllowableValues": ["None", "Cd", "Hdd"]}}`)},
+			want:      value{yaml: "true", seqs: []int64{1}},
+		},
+		{
+			name: "published without Hdd wins over an accepted PATCH",
+			exchanges: []Exchange{
+				patch(1, 200, "Hdd"),
+				get(2, `{"Boot": {"BootSourceOverrideTarget@Redfish.AllowableValues": ["None", "Cd"]}}`),
+			},
+			want: value{yaml: "false", seqs: []int64{2}},
+		},
+		{
+			name:      "accepted in a PATCH",
+			exchanges: []Exchange{get(1, `{"Boot": {}}`), patch(2, 204, "Hdd")},
+			want:      value{yaml: "true", seqs: []int64{2}, note: "accepted in a PATCH, no allowable targets published"},
+		},
+		{
+			name:      "refused PATCH",
+			exchanges: []Exchange{patch(1, 400, "Hdd")},
+			want:      noEvidence,
+		},
+		{
+			name:      "PATCH with another target",
+			exchanges: []Exchange{patch(1, 204, "Cd")},
+			want:      noEvidence,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Setup
+			d := &Draft{values: defaultValues()}
+
+			// Run test
+			d.bootOverrideHdd(&Recording{Exchanges: tc.exchanges})
+
+			// Assert
+			require.Equal(t, tc.want, d.values["virtual_media.boot_override_hdd"], "virtual_media.boot_override_hdd")
+		})
+	}
+}

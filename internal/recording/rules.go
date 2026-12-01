@@ -1059,6 +1059,7 @@ func (d *Draft) virtualMedia(rec *Recording) {
 
 	d.transferMethod(rec)
 	d.bootOverrideOnce(rec)
+	d.bootOverrideHdd(rec)
 }
 
 func (d *Draft) insertActionInfo(rec *Recording) {
@@ -1202,6 +1203,43 @@ func (d *Draft) bootOverrideOnce(rec *Recording) {
 	}
 
 	d.explain("no allowable values published, no PATCH with Once", key)
+}
+
+func (d *Draft) bootOverrideHdd(rec *Recording) {
+	const key = "virtual_media.boot_override_hdd"
+
+	var system struct {
+		Boot struct {
+			AllowableValues []string `json:"BootSourceOverrideTarget@Redfish.AllowableValues"`
+		} `json:"Boot"`
+	}
+
+	get, ok := rec.first(func(e Exchange) bool {
+		return isGET(isSystem)(e) && e.ResponseJSON(&system) == nil && len(system.Boot.AllowableValues) > 0
+	})
+	if ok {
+		d.set(key, observed(yamlBool(slices.Contains(system.Boot.AllowableValues, "Hdd")), get))
+
+		return
+	}
+
+	patch, ok := rec.first(func(e Exchange) bool {
+		var request struct {
+			Boot struct {
+				BootSourceOverrideTarget string `json:"BootSourceOverrideTarget"`
+			} `json:"Boot"`
+		}
+
+		return e.Method == http.MethodPatch && isSystem(e.Path()) && e.Succeeded() &&
+			e.RequestJSON(&request) == nil && request.Boot.BootSourceOverrideTarget == "Hdd"
+	})
+	if ok {
+		d.set(key, observed("true", patch).withNote("accepted in a PATCH, no allowable targets published"))
+
+		return
+	}
+
+	d.explain("no allowable targets published, no PATCH with Hdd", key)
 }
 
 func (d *Draft) transferMethod(rec *Recording) {
