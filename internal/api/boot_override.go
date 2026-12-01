@@ -41,37 +41,67 @@ func (s redfishServer) bootOverride(instance *incusapi.Instance) bootOverride {
 }
 
 func (s redfishServer) setBootOverride(override bootOverride) error {
+	if override.enabled == ComputerSystemV1290BootSourceOverrideEnabledDisabled {
+		override = noBootOverride
+	}
+
 	return s.updateInstance(func(instance *incusapi.Instance, put *incusapi.InstancePut) (bool, error) {
-		if s.bootOverride(instance).enabled == override.enabled {
-			return false, nil
+		device, inserted := put.Devices[bootMediaDeviceName]
+		unchanged := s.bootOverride(instance) == override
+
+		// An empty value removes the key. This also removes what an earlier override left behind.
+		var priority, once string
+
+		switch {
+		case override == noBootOverride:
+
+		case !inserted:
+			return false, statusErrorf(http.StatusConflict, "no virtual media is inserted")
+
+		case unchanged:
+			priority = device[bootPriorityKey]
+
+		default:
+			priority = mediaBootPriority
 		}
 
-		device, inserted := put.Devices[bootMediaDeviceName]
-		if !inserted {
-			return false, statusErrorf(http.StatusConflict, "no virtual media is inserted")
+		if override.enabled == ComputerSystemV1290BootSourceOverrideEnabledOnce {
+			once = s.now().UTC().Format(time.RFC3339Nano)
+			if unchanged {
+				once = put.Config[bootOnceKey]
+			}
 		}
 
 		if put.Config == nil {
 			put.Config = map[string]string{}
 		}
 
-		device = cloneStringMap(device)
-		delete(device, bootPriorityKey)
-		delete(put.Config, bootOnceKey)
+		onceChanged := setOrDelete(put.Config, bootOnceKey, once)
 
-		switch override.enabled {
-		case ComputerSystemV1290BootSourceOverrideEnabledOnce:
-			device[bootPriorityKey] = mediaBootPriority
-			put.Config[bootOnceKey] = s.now().UTC().Format(time.RFC3339Nano)
-
-		case ComputerSystemV1290BootSourceOverrideEnabledContinuous:
-			device[bootPriorityKey] = mediaBootPriority
+		if !inserted {
+			return onceChanged, nil
 		}
 
+		device = cloneStringMap(device)
+		priorityChanged := setOrDelete(device, bootPriorityKey, priority)
 		put.Devices[bootMediaDeviceName] = device
 
-		return true, nil
+		return onceChanged || priorityChanged, nil
 	})
+}
+
+func setOrDelete(values map[string]string, key string, value string) bool {
+	current, exists := values[key]
+
+	if value == "" {
+		delete(values, key)
+
+		return exists
+	}
+
+	values[key] = value
+
+	return current != value
 }
 
 func (s redfishServer) consumeBootOnce(poweredOn time.Time) error {
