@@ -641,6 +641,52 @@ func TestLoad_VirtualMedia(t *testing.T) {
 	}
 }
 
+func TestLoad_BootOverrideHdd(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		virtualMedia string
+
+		assertErr require.ErrorAssertionFunc
+		want      bool
+	}{
+		{name: "success - default", virtualMedia: "{}", assertErr: require.NoError, want: false},
+		{name: "success - enabled", virtualMedia: "{boot_override_hdd: true}", assertErr: require.NoError, want: true},
+		{name: "error - not a boolean", virtualMedia: "{boot_override_hdd: Hdd}", assertErr: require.Error, want: false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Run test
+			p, err := profile.Parse([]byte("version: 1\nname: custom\nvirtual_media: " + tc.virtualMedia + "\n"))
+
+			// Assert
+			tc.assertErr(t, err, "parse the profile")
+			require.Equal(t, tc.want, p.VirtualMedia.BootOverrideHdd, "virtual_media.boot_override_hdd")
+		})
+	}
+}
+
+func TestLoad_EmbeddedWithoutHdd(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"deferred-bios", "dell-idrac9", "generic", "hpe-ilo5", "lenovo-xcc", "no-secure-boot-write", "oem-media", "stream-media"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Run test
+			p, err := profile.Load(name)
+
+			// Assert
+			require.NoError(t, err, "load the profile")
+			require.False(t, p.VirtualMedia.BootOverrideHdd, "the profile keeps its boot targets")
+		})
+	}
+}
+
 func TestLoad_MediaLocations(t *testing.T) {
 	t.Parallel()
 

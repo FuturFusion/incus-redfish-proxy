@@ -1548,6 +1548,10 @@ func (s redfishServer) bootSourceOverrideTargetValues() []ComputerSystemBootSour
 		}
 	}
 
+	if s.profile.VirtualMedia.BootOverrideHdd {
+		values = append(values, ComputerSystemBootSourceHdd)
+	}
+
 	return values
 }
 
@@ -1607,6 +1611,11 @@ func (s redfishServer) PatchRedfishV1SystemsComputerSystemID(w http.ResponseWrit
 		override.target = *request.Boot.BootSourceOverrideTarget
 	}
 
+	// The target None alone asks for the normal boot order.
+	if request.Boot.BootSourceOverrideEnabled == nil && override.target == ComputerSystemBootSourceNone {
+		override = noBootOverride
+	}
+
 	if !slices.Contains(s.bootSourceOverrideEnabledValues(), override.enabled) {
 		responseErrWithMessage(w, http.StatusBadRequest, fmt.Sprintf("BootSourceOverrideEnabled value %q is not supported", override.enabled))
 		return
@@ -1617,9 +1626,9 @@ func (s redfishServer) PatchRedfishV1SystemsComputerSystemID(w http.ResponseWrit
 		return
 	}
 
-	// A disabled override ignores the target, an enabled one needs it.
-	enabled := override.enabled != ComputerSystemV1290BootSourceOverrideEnabledDisabled
-	if enabled && inserted && override.target != mediaTarget {
+	// A disabled override ignores the target. Hdd needs no media.
+	needsMedia := override.enabled != ComputerSystemV1290BootSourceOverrideEnabledDisabled && override.target != ComputerSystemBootSourceHdd
+	if needsMedia && inserted && override.target != mediaTarget {
 		responseErrWithMessage(w, http.StatusBadRequest, fmt.Sprintf("BootSourceOverrideEnabled %q requires BootSourceOverrideTarget %q", override.enabled, mediaTarget))
 		return
 	}
