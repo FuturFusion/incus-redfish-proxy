@@ -12655,8 +12655,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Bios_v1_3_0_Bios'
           description: Settings resource
-        default:
-          description: ""
     parameters:
       - description: The value of the Id property of the ComputerSystem resource
         in: path
@@ -12677,8 +12675,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Bios_v1_3_0_Bios'
           description: Settings resource
-        default:
-          description: ""
     put:
       requestBody:
         content:
@@ -12692,8 +12688,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Bios_v1_3_0_Bios'
           description: Settings resource
-        default:
-          description: ""
   /redfish/v1/Systems/{ComputerSystemId}/LogServices:
     get:
       responses:
